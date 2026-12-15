@@ -1,5 +1,5 @@
 """RailWear dashboard (synthetic data). Run:  streamlit run app.py
-Reads Synthetic Wheel Wear.csv from the same folder and re-runs the notebook's modeling
+Reads synthetic_wheel_wear.csv from the same folder and re-runs the notebook's modeling
 steps on first load (cached afterwards).
 """
 from pathlib import Path
@@ -9,7 +9,7 @@ import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
 
-DATA_PATH = Path(__file__).parent / "Synthetic Wheel Wear.csv"
+DATA_PATH = Path(__file__).parent / "synthetic_wheel_wear.csv"
 TARGET = "target_remaining_life_km"
 FEATURES = [
     "cumulative_distance_km", "coach_type", "route_profile", "axle_load_t",
@@ -26,7 +26,7 @@ st.set_page_config(page_title="RailWear Dashboard", layout="wide")
 
 @st.cache_data(show_spinner="Training models on the CSV (same setup as the notebook)...")
 def load_and_train():
-    """Re-runs the notebook's modeling steps on Synthetic Wheel Wear.csv."""
+    """Re-runs the notebook's modeling steps on synthetic_wheel_wear.csv."""
     import numpy as np
     from sklearn.compose import ColumnTransformer
     from sklearn.dummy import DummyRegressor
@@ -37,7 +37,8 @@ def load_and_train():
     from sklearn.preprocessing import OneHotEncoder
     from xgboost import XGBRegressor
 
-    df = pd.read_csv(DATA_PATH, parse_dates=["inspection_date"])
+    df = pd.read_csv(DATA_PATH)
+    df["inspection_date"] = pd.to_datetime(df["inspection_date"], errors="coerce")
     X, y, groups = df[FEATURES], df[TARGET], df["wheel_id"]
     splitter = GroupShuffleSplit(n_splits=1, test_size=0.20, random_state=42)
     train_idx, test_idx = next(splitter.split(X, y, groups=groups))
@@ -108,10 +109,15 @@ def load_and_train():
 
 
 if not DATA_PATH.exists():
-    st.error("Place Synthetic Wheel Wear.csv in the same folder as app.py.")
+    st.error("Place synthetic_wheel_wear.csv in the same folder as app.py.")
     st.stop()
 
 df, metrics, importance, meta = load_and_train()
+# Make sure the date column is a real datetime (guards against cache/format quirks)
+df["inspection_date"] = pd.to_datetime(df["inspection_date"], errors="coerce")
+if df["inspection_date"].isna().any():
+    st.error("Some inspection_date values could not be read as dates. Check the CSV.")
+    st.stop()
 df["past_limit"] = df[TARGET] == 0
 
 st.title("RailWear: Railway Wheel Wear Dashboard")
@@ -201,7 +207,7 @@ with tab2:
 
     table = w[["inspection_number", "inspection_date", "cumulative_distance_km",
                "flange_thickness_mm", "hollow_wear_mm", TARGET, "pred_xgb"]].copy()
-    table["inspection_date"] = table["inspection_date"].dt.date
+    table["inspection_date"] = pd.to_datetime(table["inspection_date"], errors="coerce").dt.date
     table = table.rename(columns={TARGET: "actual_remaining_km",
                                   "pred_xgb": "predicted_remaining_km"})
     num_cols = table.select_dtypes("number").columns
