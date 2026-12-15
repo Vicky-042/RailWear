@@ -1,5 +1,5 @@
 """RailWear dashboard (synthetic data). Run:  streamlit run app.py
-Reads synthetic_wheel_wear.csv from the same folder and re-runs the notebook's modeling
+Reads Synthetic Wheel Wear.csv from the same folder and re-runs the notebook's modeling
 steps on first load (cached afterwards).
 """
 from pathlib import Path
@@ -9,7 +9,7 @@ import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
 
-DATA_PATH = Path(__file__).parent / "synthetic_wheel_wear.csv"
+DATA_PATH = Path(__file__).parent / "Synthetic Wheel Wear.csv"
 TARGET = "target_remaining_life_km"
 FEATURES = [
     "cumulative_distance_km", "coach_type", "route_profile", "axle_load_t",
@@ -26,7 +26,7 @@ st.set_page_config(page_title="RailWear Dashboard", layout="wide")
 
 @st.cache_data(show_spinner="Training models on the CSV (same setup as the notebook)...")
 def load_and_train():
-    """Re-runs the notebook's modeling steps on synthetic_wheel_wear.csv."""
+    """Re-runs the notebook's modeling steps on Synthetic Wheel Wear.csv."""
     import numpy as np
     from sklearn.compose import ColumnTransformer
     from sklearn.dummy import DummyRegressor
@@ -109,7 +109,7 @@ def load_and_train():
 
 
 if not DATA_PATH.exists():
-    st.error("Place synthetic_wheel_wear.csv in the same folder as app.py.")
+    st.error("Place Synthetic Wheel Wear.csv in the same folder as app.py.")
     st.stop()
 
 df, metrics, importance, meta = load_and_train()
