@@ -42,6 +42,10 @@ Tuned XGBoost cut MAE by 8.3% versus Random Forest. Flange thickness and hollow 
 | `synthetic_wheel_wear.csv` | Synthetic inspection dataset |
 | `RailWear_Railway_Wheel_Wear_Prediction.md` | Detailed write-up with data summary and limitations |
 | `requirements.txt` | Python dependencies |
+| `app.py` | Streamlit Dashboard |
+
+# DashBoard 
+Streamlit: https://railwear.streamlit.app/
 
 ## How to run
 
