@@ -1,4 +1,4 @@
-"""RailWear dashboard (synthetic data). Run:  streamlit run app.py
+"""RailWear dashboard (Synthetic data). Run:  streamlit run app.py
 Reads Synthetic Wheel Wear.csv from the same folder and re-runs the notebook's modeling
 steps on first load (cached afterwards).
 """
@@ -25,8 +25,9 @@ st.set_page_config(page_title="RailWear Dashboard", layout="wide")
 
 
 @st.cache_data(show_spinner="Training models on the CSV (same setup as the notebook)...")
-def load_and_train():
-    """Re-runs the notebook's modeling steps on Synthetic Wheel Wear.csv."""
+def load_and_train(file_signature):
+    """Re-runs the notebook's modeling steps on Synthetic Wheel Wear.csv.
+    file_signature only makes the cache refresh when the CSV changes."""
     import numpy as np
     from sklearn.compose import ColumnTransformer
     from sklearn.dummy import DummyRegressor
@@ -38,7 +39,16 @@ def load_and_train():
     from xgboost import XGBRegressor
 
     df = pd.read_csv(DATA_PATH)
-    df["inspection_date"] = pd.to_datetime(df["inspection_date"], errors="coerce")
+    raw_dates = df["inspection_date"].astype(str).str.strip()
+    parsed = pd.to_datetime(raw_dates, format="%Y-%m-%d", errors="coerce")
+    if parsed.isna().any():  # fall back for other date styles (dd-mm-yyyy, with times, ...)
+        import warnings
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            fallback = pd.to_datetime(raw_dates, format="mixed", dayfirst=True, errors="coerce")
+        parsed = parsed.fillna(fallback)
+    bad_dates = raw_dates[parsed.isna()].unique()[:5].tolist()
+    df["inspection_date"] = parsed
     X, y, groups = df[FEATURES], df[TARGET], df["wheel_id"]
     splitter = GroupShuffleSplit(n_splits=1, test_size=0.20, random_state=42)
     train_idx, test_idx = next(splitter.split(X, y, groups=groups))
@@ -104,19 +114,23 @@ def load_and_train():
         "xgb_vs_rf_mae_reduction_pct": float((rf_mae - xgb_mae) / rf_mae * 100),
         "train_wheels": int(groups.iloc[train_idx].nunique()),
         "test_wheels": int(groups.iloc[test_idx].nunique()),
+        "bad_dates": bad_dates,
+        "n_rows": int(len(df)),
     }
     return out, metrics, importance, meta
 
 
 if not DATA_PATH.exists():
-    st.error("Place Synthetic Wheel Wear.csv in the same folder as app.py.")
+    st.error("Place synthetic_wheel_wear.csv in the same folder as app.py.")
     st.stop()
 
-df, metrics, importance, meta = load_and_train()
-# Make sure the date column is a real datetime (guards against cache/format quirks)
-df["inspection_date"] = pd.to_datetime(df["inspection_date"], errors="coerce")
-if df["inspection_date"].isna().any():
-    st.error("Some inspection_date values could not be read as dates. Check the CSV.")
+stat = DATA_PATH.stat()
+df, metrics, importance, meta = load_and_train((stat.st_mtime_ns, stat.st_size))
+if meta["bad_dates"]:
+    st.error(
+        "Some inspection_date values in synthetic_wheel_wear.csv could not be read as dates. "
+        f"Examples: {meta['bad_dates']}. Check that the repo's CSV is the original file "
+        f"(this copy has {meta['n_rows']:,} rows; the original has 3,600).")
     st.stop()
 df["past_limit"] = df[TARGET] == 0
 
@@ -231,7 +245,7 @@ with tab3:
         "MAE is flattered by the many zero-label records. The last column shows the error on "
         "records that are still within the limit.")
     st.write(f"Tuned XGBoost reduced MAE by **{meta['xgb_vs_rf_mae_reduction_pct']:.1f}%** "
-             "versus Random Forest on this synthetic split.")
+             "versus Random Forest on this Synthetic split.")
 
     test = df[df.split == "test"]
     c1, c2 = st.columns(2)
