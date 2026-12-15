@@ -1,5 +1,5 @@
 """RailWear dashboard (synthetic data). Run:  streamlit run app.py
-Reads synthetic_wheel_wear.csv from the same folder and re-runs the notebook's modeling
+Reads Synthetic Wheel Wear.csv from the same folder and re-runs the notebook's modeling
 steps on first load (cached afterwards).
 """
 from pathlib import Path
